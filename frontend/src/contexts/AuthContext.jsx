@@ -1,0 +1,172 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import axios from 'axios';
+
+const AuthContext = createContext();
+
+const API_URL = 'http://localhost:5000/api';
+
+export const api = axios.create({
+  baseURL: API_URL,
+  headers: {
+    'Content-Type': 'application/json'
+  }
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('estatex_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+}, (error) => {
+  return Promise.reject(error);
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('estatex_token');
+      localStorage.removeItem('estatex_current_user');
+      localStorage.removeItem('estatex_user');
+    }
+    return Promise.reject(error);
+  }
+);
+
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(() => localStorage.getItem('estatex_token'));
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadCurrentUser = async () => {
+      const storedToken = localStorage.getItem('estatex_token');
+      if (!storedToken) {
+        setToken(null);
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+      try {
+        const response = await api.get('/auth/me');
+        if (response.data?.user) {
+          setUser(response.data.user);
+          localStorage.setItem('estatex_current_user', JSON.stringify(response.data.user));
+          localStorage.setItem('estatex_user', JSON.stringify(response.data.user));
+        }
+      } catch (err) {
+        // Fallback to local session user only if valid JSON exists
+        try {
+          const savedUser = JSON.parse(localStorage.getItem('estatex_current_user') || 'null');
+          if (savedUser && savedUser.email) {
+            setUser(savedUser);
+          } else {
+            setUser(null);
+            setToken(null);
+          }
+        } catch (e) {
+          setUser(null);
+          setToken(null);
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadCurrentUser();
+  }, [token]);
+
+  const checkLockout = async (email) => {
+    if (!email) return { isLocked: false, remainingSeconds: 0, attemptsRemaining: 3 };
+    try {
+      const res = await api.get(`/auth/lockout-status?email=${encodeURIComponent(email.trim().toLowerCase())}`);
+      return res.data;
+    } catch (err) {
+      return { isLocked: false, remainingSeconds: 0, attemptsRemaining: 3 };
+    }
+  };
+
+  const login = async (email, password) => {
+    setLoading(true);
+    try {
+      const cleanEmail = email.trim().toLowerCase();
+      const response = await api.post('/auth/login', { 
+        email: cleanEmail, 
+        password 
+      });
+      const { token: receivedToken, user: receivedUser } = response.data;
+      
+      localStorage.setItem('estatex_token', receivedToken);
+      localStorage.setItem('estatex_current_user', JSON.stringify(receivedUser));
+      localStorage.setItem('estatex_user', JSON.stringify(receivedUser));
+      localStorage.removeItem(`estatex_lockout_${cleanEmail}`);
+      
+      setToken(receivedToken);
+      setUser(receivedUser);
+      setLoading(false);
+      
+      window.dispatchEvent(new Event('storage'));
+      return { success: true, user: receivedUser };
+    } catch (err) {
+      setLoading(false);
+      const data = err.response?.data || {};
+      const message = data.message || 'Invalid email or password.';
+      return { 
+        success: false, 
+        message,
+        isLocked: data.isLocked || (err.response?.status === 423),
+        remainingSeconds: data.remainingSeconds || 0,
+        lockUntil: data.lockUntil || null,
+        attemptsRemaining: data.attemptsRemaining !== undefined ? data.attemptsRemaining : null
+      };
+    }
+  };
+
+  const register = async (name, email, password, role, agencyName) => {
+    setLoading(true);
+    try {
+      const response = await api.post('/auth/register', { 
+        name: name.trim(), 
+        email: email.trim().toLowerCase(), 
+        password, 
+        role: role || 'buyer', 
+        agencyName: agencyName || '' 
+      });
+      const { token: receivedToken, user: receivedUser } = response.data;
+      
+      localStorage.setItem('estatex_token', receivedToken);
+      localStorage.setItem('estatex_current_user', JSON.stringify(receivedUser));
+      localStorage.setItem('estatex_user', JSON.stringify(receivedUser));
+      
+      setToken(receivedToken);
+      setUser(receivedUser);
+      setLoading(false);
+
+      window.dispatchEvent(new Event('storage'));
+      return { success: true, user: receivedUser };
+    } catch (err) {
+      setLoading(false);
+      const message = err.response?.data?.message || 'Registration failed. Please try again.';
+      return { success: false, message };
+    }
+  };
+
+  const logout = () => {
+    localStorage.removeItem('estatex_token');
+    localStorage.removeItem('estatex_current_user');
+    localStorage.removeItem('estatex_user');
+    setToken(null);
+    setUser(null);
+    window.dispatchEvent(new Event('storage'));
+  };
+
+  const isAuthenticated = !!user;
+
+  return (
+    <AuthContext.Provider value={{ user, token, loading, login, register, logout, isAuthenticated, checkLockout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => useContext(AuthContext);

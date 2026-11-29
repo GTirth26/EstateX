@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Production build outputs
+dist/
+**/dist/
+build/
+**/build/
+
+# Environment variables & local secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Cache and testing artifacts
+.playwright-mcp/
+.system_generated/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor & OS artifacts
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Scratch and temp files
+test_out.txt
+*.tmp
+test_kill.bat
+
+# College Documentation & Private Academic Reports
+*.docx
+*.doc
+Documentation*.docx
+
