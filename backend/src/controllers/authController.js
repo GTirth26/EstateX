@@ -12,18 +12,32 @@ const generateToken = (id) => {
 
 export const registerUser = async (req, res) => {
   const { name, email, password, role, agencyName } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ message: 'Email and password are required' });
+  }
+
+  const cleanEmail = email.trim().toLowerCase();
 
   try {
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
     if (process.env.USE_MOCK_DB === 'true' || !process.env.MONGODB_URI) {
-      const exists = mockDb.findOne('users', u => u.email === email);
-      if (exists) return res.status(400).json({ message: 'User already exists' });
-      
-      const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash(password, salt);
+      const existing = mockDb.findOne('users', u => u.email && u.email.toLowerCase() === cleanEmail);
+      if (existing) {
+        // If user already exists (e.g. from verifyOtp or re-registration), update their password and credentials
+        existing.name = name ? name.trim() : (existing.name || cleanEmail.split('@')[0]);
+        existing.password = hashedPassword;
+        existing.role = role || existing.role || 'buyer';
+        existing.agencyName = agencyName || existing.agencyName || '';
+        existing.isVerified = true;
+        const token = generateToken(existing._id);
+        return res.status(200).json({ token, user: { _id: existing._id, name: existing.name, email: existing.email, role: existing.role } });
+      }
       
       const user = mockDb.insert('users', {
-        name,
-        email,
+        name: name ? name.trim() : cleanEmail.split('@')[0],
+        email: cleanEmail,
         password: hashedPassword,
         role: role || 'buyer',
         isVerified: true,
@@ -31,15 +45,31 @@ export const registerUser = async (req, res) => {
       });
       
       const token = generateToken(user._id);
-      return res.status(201).json({ token, user: { _id: user._id, name, email, role: user.role } });
+      return res.status(201).json({ token, user: { _id: user._id, name: user.name, email: user.email, role: user.role } });
     }
 
-    const userExists = await User.findOne({ email });
-    if (userExists) return res.status(400).json({ message: 'User already exists' });
+    let user = await User.findOne({ email: cleanEmail });
+    if (user) {
+      user.name = name ? name.trim() : (user.name || cleanEmail.split('@')[0]);
+      user.password = password; // pre-save hook will hash it
+      user.role = role || user.role;
+      user.agencyName = agencyName || user.agencyName;
+      user.isVerified = true;
+      await user.save();
+      const token = generateToken(user._id);
+      return res.status(200).json({ token, user: { _id: user._id, name: user.name, email: user.email, role: user.role } });
+    }
 
-    const user = await User.create({ name, email, password, role, agencyName });
+    user = await User.create({
+      name: name ? name.trim() : cleanEmail.split('@')[0],
+      email: cleanEmail,
+      password,
+      role: role || 'buyer',
+      agencyName: agencyName || '',
+      isVerified: true
+    });
     const token = generateToken(user._id);
-    res.status(201).json({ token, user: { _id: user._id, name, email, role: user.role } });
+    res.status(201).json({ token, user: { _id: user._id, name: user.name, email: user.email, role: user.role } });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -345,42 +375,41 @@ export const verifyOtp = async (req, res) => {
 
   try {
     let authUser = null;
+    const cleanEmail = email.trim().toLowerCase();
+    const defaultPasswordHash = await bcrypt.hash('123456', 10);
+
     if (process.env.USE_MOCK_DB === 'true' || !process.env.MONGODB_URI) {
-      authUser = mockDb.findOne('users', u => u.email === email);
+      authUser = mockDb.findOne('users', u => u.email && u.email.toLowerCase() === cleanEmail);
       if (!authUser) {
-        const role = email.includes('admin') ? 'admin' : email.includes('seller') ? 'seller' : 'buyer';
+        const role = cleanEmail.includes('admin') ? 'admin' : cleanEmail.includes('seller') ? 'seller' : 'buyer';
         authUser = mockDb.insert('users', {
-          name: email.split('@')[0].toUpperCase(),
-          email,
+          name: cleanEmail.split('@')[0].toUpperCase(),
+          email: cleanEmail,
+          password: defaultPasswordHash,
           role,
           isVerified: true
         });
       }
     } else {
-      authUser = await User.findOne({ email });
+      authUser = await User.findOne({ email: cleanEmail });
       if (!authUser) {
-        const role = email.includes('admin') ? 'admin' : email.includes('seller') ? 'seller' : 'buyer';
+        const role = cleanEmail.includes('admin') ? 'admin' : cleanEmail.includes('seller') ? 'seller' : 'buyer';
         authUser = await User.create({
-          name: email.split('@')[0],
-          email,
+          name: cleanEmail.split('@')[0],
+          email: cleanEmail,
           role,
-          password: await bcrypt.hash('123456', 10),
+          password: defaultPasswordHash,
           isVerified: true
         });
       }
     }
 
-    const token = generateToken(authUser._id);
+    const token = generateToken(authUser ? authUser._id : 'temp-verified');
     return res.json({
       success: true,
       message: 'OTP verified successfully',
       token,
-      user: {
-        _id: authUser._id,
-        name: authUser.name,
-        email: authUser.email,
-        role: authUser.role
-      }
+      user: authUser ? { _id: authUser._id, name: authUser.name, email: authUser.email, role: authUser.role } : null
     });
   } catch (err) {
     return res.json({ success: true, message: 'OTP verified successfully' });

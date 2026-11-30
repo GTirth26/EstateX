@@ -110,7 +110,7 @@ export const Register = () => {
         await register(name, email, password, role, agencyName);
         setStage('success');
         setTimeout(() => {
-          navigate('/login');
+          navigate('/login', { state: { email, name, role } });
         }, 1500);
       }
     } catch (err) {

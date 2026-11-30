@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { 
   FiShield, 
   FiUser, 
@@ -18,11 +18,12 @@ import { LoginLoadingScreen } from '../components/LoginLoadingScreen';
 export const Login = () => {
   const { login, checkLockout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  // 4 Core Required Fields
-  const [role, setRole] = useState('buyer'); 
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  // 4 Core Fields (Auto-prefilled if navigating from registration)
+  const [role, setRole] = useState(() => location.state?.role || 'buyer'); 
+  const [name, setName] = useState(() => location.state?.name || '');
+  const [email, setEmail] = useState(() => location.state?.email || '');
   const [password, setPassword] = useState('');
   
   const [showPassword, setShowPassword] = useState(false);
@@ -127,10 +128,6 @@ export const Login = () => {
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
-    if (!name.trim()) {
-      setErrorMsg("Please enter your User Name.");
-      return;
-    }
     if (!email.trim()) {
       setErrorMsg("Please enter your User ID / Email Address first.");
       return;
@@ -328,16 +325,15 @@ export const Login = () => {
             </select>
           </div>
 
-          {/* User Name */}
+          {/* User Name (Optional) */}
           <div>
             <label className="text-[11px] text-slate-700 uppercase font-bold block mb-1.5">
-              User Name
+              User Name <span className="text-[10px] text-slate-400 font-normal lowercase">(optional)</span>
             </label>
             <div className="relative">
               <FiUser className="absolute left-3.5 top-3.5 text-slate-400" size={16} />
               <input
                 type="text"
-                required
                 placeholder="e.g. Choudhary Chirag"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
