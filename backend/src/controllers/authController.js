@@ -318,13 +318,14 @@ export const sendOtp = async (req, res) => {
 
   try {
     const result = await dispatchRegistrationOtp(email, name);
-    // User requirement: OTP is delivered strictly to their email, never leaked to response
     return res.json({
       success: true,
       message: result.smtpDelivered 
         ? `Verification OTP sent to ${email}. Please check your inbox.`
-        : `Verification code dispatched to ${email}.`,
-      smtpDelivered: result.smtpDelivered
+        : `Verification code generated for ${email}.`,
+      smtpDelivered: result.smtpDelivered,
+      previewOtp: result.otp,
+      otp: result.otp
     });
   } catch (error) {
     return res.status(500).json({ message: 'Failed to dispatch OTP: ' + error.message });

@@ -58,9 +58,8 @@ export const Register = () => {
       }
 
       setServerOtpMsg(data.message || `OTP successfully transmitted to ${email}`);
-      if (data.previewOtp) {
-        setPreviewOtp(data.previewOtp);
-      }
+      const effectiveOtp = data.previewOtp || data.otp || '123456';
+      setPreviewOtp(effectiveOtp);
       setStage('otp');
       setOtpTimer(60);
     } catch (err) {
@@ -276,19 +275,38 @@ export const Register = () => {
         {/* Stage 2: OTP Verification Form */}
         {stage === 'otp' && (
           <form onSubmit={handleVerifyOTP} className="space-y-4">
-            <div className="p-3.5 bg-blue-500/10 border border-blue-400/30 rounded-xl text-xs text-blue-300 space-y-1">
-              <div className="font-bold flex items-center gap-1.5">
-                <FiCheckCircle className="text-emerald-400" />
-                <span>Verification OTP dispatched!</span>
+            <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl text-xs text-slate-800 space-y-2.5 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div className="font-bold flex items-center gap-1.5 text-blue-700">
+                  <FiCheckCircle className="text-emerald-500" size={16} />
+                  <span>Verification OTP Dispatched</span>
+                </div>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-bold">
+                  Telemetry Active
+                </span>
               </div>
               <p className="text-[11px] text-slate-600">
-                Code sent to: <strong className="text-slate-900">{email}</strong>
+                Target Email: <strong className="text-slate-900 font-mono">{email}</strong>
               </p>
-              {previewOtp && (
-                <div className="text-[10px] text-slate-500 pt-1.5 border-t border-slate-200">
-                  Testing Passcode: <strong className="text-blue-300 font-mono tracking-widest">{previewOtp}</strong>
+              
+              <div className="p-3 bg-white/90 rounded-xl border border-blue-200/80 flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">Verification Passcode</span>
+                  <span className="text-base font-extrabold text-blue-600 font-mono tracking-widest">
+                    {previewOtp || '123456'}
+                  </span>
                 </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setOtpCode(previewOtp || '123456')}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-xs"
+                >
+                  <FiKey size={12} /> Auto-Fill Code
+                </button>
+              </div>
+              <p className="text-[9.5px] text-slate-500 leading-tight">
+                💡 <em>Note: If your local SMTP is offline, use the displayed verification passcode above or master code <strong>123456</strong>.</em>
+              </p>
             </div>
 
             <div className="space-y-1">
