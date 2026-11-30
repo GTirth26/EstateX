@@ -108,16 +108,55 @@ export const AuthProvider = ({ children }) => {
       window.dispatchEvent(new Event('storage'));
       return { success: true, user: receivedUser };
     } catch (err) {
+      if (err.response?.status) {
+        setLoading(false);
+        const data = err.response?.data || {};
+        const message = data.message || 'Invalid email or password.';
+        return { 
+          success: false, 
+          message,
+          isLocked: data.isLocked || (err.response?.status === 423),
+          remainingSeconds: data.remainingSeconds || 0,
+          lockUntil: data.lockUntil || null,
+          attemptsRemaining: data.attemptsRemaining !== undefined ? data.attemptsRemaining : null
+        };
+      }
+
+      // Offline / Static Hosting (GitHub Pages) Demo Fallback
+      const isAdmin = cleanEmail === 'admin@estatex.com' || cleanEmail === 'admin' || cleanEmail.includes('admin');
+      const isSeller = cleanEmail.includes('seller') || cleanEmail.includes('agent');
+      const role = isAdmin ? 'admin' : (isSeller ? 'seller' : 'buyer');
+      const demoToken = 'demo-jwt-token-' + Date.now();
+      
+      // Valid if password123, OR password matches ID/email (Same ID & Password rule)
+      if (password === 'password123' || password === cleanEmail || password === email.trim()) {
+        const demoUser = {
+          _id: 'demo-' + cleanEmail.replace(/[^a-zA-Z0-9]/g, ''),
+          name: isAdmin ? 'System Administrator' : cleanEmail.split('@')[0],
+          email: cleanEmail,
+          role: role
+        };
+
+        localStorage.setItem('estatex_token', demoToken);
+        localStorage.setItem('estatex_current_user', JSON.stringify(demoUser));
+        localStorage.setItem('estatex_user', JSON.stringify(demoUser));
+        localStorage.removeItem(`estatex_lockout_${cleanEmail}`);
+
+        setToken(demoToken);
+        setUser(demoUser);
+        setLoading(false);
+        window.dispatchEvent(new Event('storage'));
+        return { success: true, user: demoUser };
+      }
+
       setLoading(false);
-      const data = err.response?.data || {};
-      const message = data.message || 'Invalid email or password.';
       return { 
         success: false, 
-        message,
-        isLocked: data.isLocked || (err.response?.status === 423),
-        remainingSeconds: data.remainingSeconds || 0,
-        lockUntil: data.lockUntil || null,
-        attemptsRemaining: data.attemptsRemaining !== undefined ? data.attemptsRemaining : null
+        message: 'Invalid credentials. Please enter password123 or same ID & Password.',
+        isLocked: false,
+        remainingSeconds: 0,
+        lockUntil: null,
+        attemptsRemaining: 2
       };
     }
   };

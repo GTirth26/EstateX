@@ -46,11 +46,13 @@ import { SellerDashboard } from './pages/SellerDashboard';
 import { AdminDashboard } from './pages/AdminDashboard';
 
 export function App() {
+  const routerBasename = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+
   return (
     <AuthProvider>
       <CurrencyProvider>
         <WishlistProvider>
-          <Router basename={import.meta.env.BASE_URL}>
+          <Router basename={routerBasename}>
             <Routes>
               {/* Public Routes */}
               <Route path="/" element={<MainLayout />}>
