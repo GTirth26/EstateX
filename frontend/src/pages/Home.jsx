@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { mockProperties } from '../utils/mockProperties';
 import { useCurrency } from '../contexts/CurrencyContext';
+import { getAssetUrl } from '../utils/assets';
 import { FiCpu, FiShield, FiTrendingUp, FiHeadphones, FiArrowRight, FiCheckCircle, FiMail, FiSend } from 'react-icons/fi';
 
 export const Home = () => {
@@ -470,9 +471,9 @@ export const Home = () => {
             </div>
             <div className="flex items-center gap-4 pt-4 border-t border-slate-200">
               <img 
-                src="/images/Tirth 2.jpg" 
+                src={getAssetUrl('images/Tirth 2.jpg')} 
                 alt="Gandhi Tirth" 
-                onError={(e) => { e.target.onerror = null; e.target.src = "/Tirth 2.jpg"; }} 
+                onError={(e) => { e.target.onerror = null; e.target.src = getAssetUrl('Tirth 2.jpg'); }} 
                 className="w-14 h-14 rounded-full object-cover border-2 border-blue-400 shrink-0 shadow-lg" 
               />
               <div>
@@ -494,9 +495,9 @@ export const Home = () => {
             </div>
             <div className="flex items-center gap-4 pt-4 border-t border-slate-200">
               <img 
-                src="/images/Shaikh Zaid.jpeg" 
+                src={getAssetUrl('images/Shaikh Zaid.jpeg')} 
                 alt="Shaikh Zaid" 
-                onError={(e) => { e.target.onerror = null; e.target.src = "/Shaikh Zaid.jpeg"; }} 
+                onError={(e) => { e.target.onerror = null; e.target.src = getAssetUrl('Shaikh Zaid.jpeg'); }} 
                 className="w-14 h-14 rounded-full object-cover border-2 border-blue-400 shrink-0 shadow-lg" 
               />
               <div>
@@ -518,9 +519,9 @@ export const Home = () => {
             </div>
             <div className="flex items-center gap-4 pt-4 border-t border-slate-200">
               <img 
-                src="/images/chirag.png" 
+                src={getAssetUrl('images/chirag.png')} 
                 alt="Choudhary Chirag" 
-                onError={(e) => { e.target.onerror = null; e.target.src = "/chirag.png"; }} 
+                onError={(e) => { e.target.onerror = null; e.target.src = getAssetUrl('chirag.png'); }} 
                 className="w-14 h-14 rounded-full object-cover border-2 border-blue-400 shrink-0 shadow-lg" 
               />
               <div>
@@ -544,7 +545,7 @@ export const Home = () => {
               <img 
                 src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80" 
                 alt="Vikramaditya Roy" 
-                onError={(e) => { e.target.onerror = null; e.target.src = "/Shaikh Zaid.jpeg"; }} 
+                onError={(e) => { e.target.onerror = null; e.target.src = getAssetUrl('Shaikh Zaid.jpeg'); }} 
                 className="w-14 h-14 rounded-full object-cover border-2 border-emerald-400 shrink-0 shadow-lg" 
               />
               <div>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getAssetUrl } from '../utils/assets';
 import { FiAward, FiMail, FiPhone, FiCheckCircle, FiShield, FiSend, FiX } from 'react-icons/fi';
 
 export const Agents = () => {
@@ -15,7 +16,7 @@ export const Agents = () => {
       title: 'Chief Executive Officer & Lead Tech Architect',
       agency: 'EstateX Global Sovereign Capital',
       city: 'Monaco, New York & GIFT City',
-      avatar: '/images/Tirth 2.jpg',
+      avatar: getAssetUrl('images/Tirth 2.jpg'),
       activeListings: 18,
       totalVolume: '$3.5B+',
       rating: '4.99 / 5.0',
@@ -29,7 +30,7 @@ export const Agents = () => {
       title: 'Principal Managing Director & Global Operations',
       agency: 'EstateX International Holdings',
       city: 'Dubai, London & Mumbai',
-      avatar: '/images/Shaikh Zaid.jpeg',
+      avatar: getAssetUrl('images/Shaikh Zaid.jpeg'),
       activeListings: 15,
       totalVolume: '$2.9B+',
       rating: '4.98 / 5.0',
@@ -43,7 +44,7 @@ export const Agents = () => {
       title: 'Senior Partner - European Capital',
       agency: 'Riviera Sovereign Advisory',
       city: 'French Riviera & Paris',
-      avatar: '/victoria.jpg',
+      avatar: getAssetUrl('victoria.jpg'),
       activeListings: 8,
       totalVolume: '$1.4B+',
       rating: '4.95 / 5.0',
@@ -57,7 +58,7 @@ export const Agents = () => {
       title: 'Vice President - Smart City Infrastructure & Tech',
       agency: 'EstateX Wealth & Tech Advisory',
       city: 'Ahmedabad, Singapore & Tokyo',
-      avatar: '/images/chirag.png',
+      avatar: getAssetUrl('images/chirag.png'),
       activeListings: 12,
       totalVolume: '$1.8B+',
       rating: '4.97 / 5.0',
@@ -108,10 +109,10 @@ export const Agents = () => {
                   className="w-full h-full object-cover rounded-full group-hover:scale-105 transition duration-500" 
                   onError={(e) => {
                     e.target.onerror = null;
-                    if (agent.id === 'a4') e.target.src = '/chirag.png';
-                    else if (agent.id === 'a1') e.target.src = '/Tirth 2.jpg';
-                    else if (agent.id === 'a2') e.target.src = '/Shaikh Zaid.jpeg';
-                    else if (agent.id === 'a3') e.target.src = '/images/victoria.jpg';
+                    if (agent.id === 'a4') e.target.src = getAssetUrl('chirag.png');
+                    else if (agent.id === 'a1') e.target.src = getAssetUrl('Tirth 2.jpg');
+                    else if (agent.id === 'a2') e.target.src = getAssetUrl('Shaikh Zaid.jpeg');
+                    else if (agent.id === 'a3') e.target.src = getAssetUrl('victoria.jpg');
                   }}
                 />
                 <span className="absolute bottom-1 right-1 p-1.5 rounded-full bg-blue-600 text-white text-[10px]" title="Verified Partner">

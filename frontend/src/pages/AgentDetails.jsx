@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { mockProperties } from '../utils/mockProperties';
 import { useCurrency } from '../contexts/CurrencyContext';
+import { getAssetUrl } from '../utils/assets';
 import { FiCheckCircle, FiMail, FiPhone, FiAward, FiArrowLeft, FiSend } from 'react-icons/fi';
 
 export const AgentDetails = () => {
@@ -19,7 +20,7 @@ export const AgentDetails = () => {
       title: 'Chief Executive Officer & Lead Tech Architect',
       agency: 'EstateX Global Sovereign Capital',
       city: 'Monaco, New York & GIFT City',
-      avatar: '/images/Tirth 2.jpg',
+      avatar: getAssetUrl('images/Tirth 2.jpg'),
       activeListings: 18,
       totalVolume: '$3.5B+',
       rating: '4.99 / 5.0',
@@ -34,7 +35,7 @@ export const AgentDetails = () => {
       title: 'Principal Managing Director & Global Operations',
       agency: 'EstateX International Holdings',
       city: 'Dubai, London & Mumbai',
-      avatar: '/images/Shaikh Zaid.jpeg',
+      avatar: getAssetUrl('images/Shaikh Zaid.jpeg'),
       activeListings: 15,
       totalVolume: '$2.9B+',
       rating: '4.98 / 5.0',
@@ -49,7 +50,7 @@ export const AgentDetails = () => {
       title: 'Senior Partner - European Capital',
       agency: 'Riviera Sovereign Advisory',
       city: 'French Riviera & Paris',
-      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400',
+      avatar: getAssetUrl('victoria.jpg'),
       activeListings: 8,
       totalVolume: '$1.4B+',
       rating: '4.95 / 5.0',
@@ -64,7 +65,7 @@ export const AgentDetails = () => {
       title: 'Vice President - Smart City Infrastructure & Tech',
       agency: 'EstateX Wealth & Tech Advisory',
       city: 'Ahmedabad, Singapore & Tokyo',
-      avatar: '/images/chirag.png',
+      avatar: getAssetUrl('images/chirag.png'),
       activeListings: 12,
       totalVolume: '$1.8B+',
       rating: '4.97 / 5.0',
@@ -107,9 +108,9 @@ export const AgentDetails = () => {
             className="h-44 w-44 rounded-3xl object-cover border-2 border-blue-400 shrink-0 shadow-xl"
             onError={(e) => {
               e.target.onerror = null;
-              if (agent.id === 'a4') e.target.src = '/chirag.png';
-              else if (agent.id === 'a1') e.target.src = '/Tirth 2.jpg';
-              else if (agent.id === 'a2') e.target.src = '/Shaikh Zaid.jpeg';
+              if (agent.id === 'a4') e.target.src = getAssetUrl('chirag.png');
+              else if (agent.id === 'a1') e.target.src = getAssetUrl('Tirth 2.jpg');
+              else if (agent.id === 'a2') e.target.src = getAssetUrl('Shaikh Zaid.jpeg');
             }}
           />
           

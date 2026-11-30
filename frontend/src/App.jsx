@@ -50,7 +50,7 @@ export function App() {
     <AuthProvider>
       <CurrencyProvider>
         <WishlistProvider>
-          <Router>
+          <Router basename={import.meta.env.BASE_URL}>
             <Routes>
               {/* Public Routes */}
               <Route path="/" element={<MainLayout />}>
