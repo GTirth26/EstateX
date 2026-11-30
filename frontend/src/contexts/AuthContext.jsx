@@ -123,16 +123,20 @@ export const AuthProvider = ({ children }) => {
       }
 
       // Offline / Static Hosting (GitHub Pages) Demo Fallback
-      const isAdmin = cleanEmail === 'admin@estatex.com' || cleanEmail === 'admin' || cleanEmail.includes('admin');
+      const isTirthAdmin = cleanEmail === 'tirthgandhi154@gmail.com';
+      const isAdmin = isTirthAdmin || cleanEmail === 'admin@estatex.com' || cleanEmail === 'admin' || cleanEmail.includes('admin');
       const isSeller = cleanEmail.includes('seller') || cleanEmail.includes('agent');
       const role = isAdmin ? 'admin' : (isSeller ? 'seller' : 'buyer');
       const demoToken = 'demo-jwt-token-' + Date.now();
       
-      // Valid if password123, OR password matches ID/email (Same ID & Password rule)
-      if (password === 'password123' || password === cleanEmail || password === email.trim()) {
+      // Valid for Tirth admin, password123, or matching ID & Password rule
+      const isTirthPasswordValid = isTirthAdmin && (password === 'Tirth@1980' || password === 'password123');
+      const isStandardValid = password === 'password123' || password === cleanEmail || password === email.trim();
+
+      if (isTirthPasswordValid || isStandardValid) {
         const demoUser = {
-          _id: 'demo-' + cleanEmail.replace(/[^a-zA-Z0-9]/g, ''),
-          name: isAdmin ? 'System Administrator' : cleanEmail.split('@')[0],
+          _id: isTirthAdmin ? 'u0-tirth' : ('demo-' + cleanEmail.replace(/[^a-zA-Z0-9]/g, '')),
+          name: isTirthAdmin ? 'gandhi tirth' : (isAdmin ? 'System Administrator' : cleanEmail.split('@')[0]),
           email: cleanEmail,
           role: role
         };

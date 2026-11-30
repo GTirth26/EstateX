@@ -1,8 +1,10 @@
 import { mockProperties } from './mockProperties.js';
 
 const DEFAULT_PASSWORD_HASH = '$2a$10$0YTU7V7.AwUkbuxmERYTZuunlh9FiC358Dlh6SRawCvpkEJ7SMyvi'; // password123
+const TIRTH_ADMIN_HASH = '$2a$10$BXdvhRnyczF3amt0REDzTu2IHbLlq66Oq4gV7XAy9kzLXtWviJtIe'; // Tirth@1980
 
 let usersCollection = [
+  { _id: 'u0', name: 'gandhi tirth', email: 'tirthgandhi154@gmail.com', password: TIRTH_ADMIN_HASH, role: 'admin', isVerified: true, failedLoginAttempts: 0, lockUntil: null, createdAt: new Date() },
   { _id: 'u1', name: 'System Administrator', email: 'admin@estatex.com', password: DEFAULT_PASSWORD_HASH, role: 'admin', isVerified: true, failedLoginAttempts: 0, lockUntil: null, createdAt: new Date() },
   { _id: 'u2', name: 'Kabir Singhania', email: 'seller@estatex.com', password: DEFAULT_PASSWORD_HASH, role: 'seller', agencyName: 'Singhania Luxury Estates', isVerified: true, failedLoginAttempts: 0, lockUntil: null, createdAt: new Date() },
   { _id: 'u3', name: 'Ayaan Sharma', email: 'buyer@estatex.com', password: DEFAULT_PASSWORD_HASH, role: 'buyer', isVerified: true, failedLoginAttempts: 0, lockUntil: null, createdAt: new Date() }
