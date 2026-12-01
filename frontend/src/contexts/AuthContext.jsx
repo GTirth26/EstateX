@@ -78,18 +78,30 @@ export const AuthProvider = ({ children }) => {
 
   const checkLockout = async (email) => {
     if (!email) return { isLocked: false, remainingSeconds: 0, attemptsRemaining: 3 };
+    const cleanEmail = email.trim().toLowerCase();
     try {
-      const res = await api.get(`/auth/lockout-status?email=${encodeURIComponent(email.trim().toLowerCase())}`);
+      const res = await api.get(`/auth/lockout-status?email=${encodeURIComponent(cleanEmail)}`);
       return res.data;
     } catch (err) {
-      return { isLocked: false, remainingSeconds: 0, attemptsRemaining: 3 };
+      const localLock = localStorage.getItem(`estatex_lockout_${cleanEmail}`);
+      if (localLock) {
+        const lockUntil = parseInt(localLock, 10);
+        const remaining = Math.ceil((lockUntil - Date.now()) / 1000);
+        if (remaining > 0) {
+          return { isLocked: true, remainingSeconds: remaining, lockUntil, attemptsRemaining: 0 };
+        }
+        localStorage.removeItem(`estatex_lockout_${cleanEmail}`);
+        localStorage.removeItem(`estatex_offline_attempts_${cleanEmail}`);
+      }
+      const attempts = parseInt(localStorage.getItem(`estatex_offline_attempts_${cleanEmail}`) || '0', 10);
+      return { isLocked: false, remainingSeconds: 0, attemptsRemaining: Math.max(0, 3 - attempts) };
     }
   };
 
   const login = async (email, password) => {
     setLoading(true);
+    const cleanEmail = (email || '').trim().toLowerCase();
     try {
-      const cleanEmail = email.trim().toLowerCase();
       const response = await api.post('/auth/login', { 
         email: cleanEmail, 
         password 
@@ -100,6 +112,7 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('estatex_current_user', JSON.stringify(receivedUser));
       localStorage.setItem('estatex_user', JSON.stringify(receivedUser));
       localStorage.removeItem(`estatex_lockout_${cleanEmail}`);
+      localStorage.removeItem(`estatex_offline_attempts_${cleanEmail}`);
       
       setToken(receivedToken);
       setUser(receivedUser);
@@ -123,6 +136,25 @@ export const AuthProvider = ({ children }) => {
       }
 
       // Offline / Static Hosting (GitHub Pages) Demo Fallback
+      const localLock = localStorage.getItem(`estatex_lockout_${cleanEmail}`);
+      if (localLock) {
+        const lockUntil = parseInt(localLock, 10);
+        const remaining = Math.ceil((lockUntil - Date.now()) / 1000);
+        if (remaining > 0) {
+          setLoading(false);
+          return {
+            success: false,
+            message: 'Account temporarily locked for 5 minutes due to 3 consecutive failed password attempts.',
+            isLocked: true,
+            remainingSeconds: remaining,
+            lockUntil,
+            attemptsRemaining: 0
+          };
+        }
+        localStorage.removeItem(`estatex_lockout_${cleanEmail}`);
+        localStorage.removeItem(`estatex_offline_attempts_${cleanEmail}`);
+      }
+
       const isTirthAdmin = cleanEmail === 'tirthgandhi154@gmail.com';
       const isAdmin = isTirthAdmin || cleanEmail === 'admin@estatex.com' || cleanEmail === 'admin' || cleanEmail.includes('admin');
       const isSeller = cleanEmail.includes('seller') || cleanEmail.includes('agent');
@@ -130,13 +162,18 @@ export const AuthProvider = ({ children }) => {
       const demoToken = 'demo-jwt-token-' + Date.now();
       
       // Check if user was registered in local session
-      const registeredUsers = JSON.parse(localStorage.getItem('estatex_registered_users') || '{}');
-      const registeredAccount = registeredUsers[cleanEmail];
-      const isRegisteredMatch = registeredAccount && registeredAccount.password === password;
+      let registeredAccount = null;
+      try {
+        const registeredUsers = JSON.parse(localStorage.getItem('estatex_registered_users') || '{}');
+        registeredAccount = registeredUsers[cleanEmail] || null;
+      } catch (e) {
+        registeredAccount = null;
+      }
+      const isRegisteredMatch = Boolean(registeredAccount && registeredAccount.password === password);
 
       // Valid for Tirth admin, password123, matching ID & Password rule, or registered account
       const isTirthPasswordValid = isTirthAdmin && (password === 'Tirth@1980' || password === 'password123');
-      const isStandardValid = password === 'password123' || password === cleanEmail || password === email.trim();
+      const isStandardValid = password === 'password123' || password === cleanEmail || password === (email || '').trim();
 
       if (isTirthPasswordValid || isStandardValid || isRegisteredMatch) {
         const demoUser = {
@@ -150,6 +187,7 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('estatex_current_user', JSON.stringify(demoUser));
         localStorage.setItem('estatex_user', JSON.stringify(demoUser));
         localStorage.removeItem(`estatex_lockout_${cleanEmail}`);
+        localStorage.removeItem(`estatex_offline_attempts_${cleanEmail}`);
 
         setToken(demoToken);
         setUser(demoUser);
@@ -158,14 +196,34 @@ export const AuthProvider = ({ children }) => {
         return { success: true, user: demoUser };
       }
 
+      // Track failed offline login attempts per user ID
+      const prevAttempts = parseInt(localStorage.getItem(`estatex_offline_attempts_${cleanEmail}`) || '0', 10);
+      const nextAttempts = prevAttempts + 1;
+      if (nextAttempts >= 3) {
+        const lockUntil = Date.now() + 5 * 60 * 1000;
+        localStorage.setItem(`estatex_lockout_${cleanEmail}`, String(lockUntil));
+        localStorage.removeItem(`estatex_offline_attempts_${cleanEmail}`);
+        setLoading(false);
+        return {
+          success: false,
+          message: 'Security Alert: Account temporarily locked for 5 minutes due to 3 consecutive failed password attempts.',
+          isLocked: true,
+          remainingSeconds: 300,
+          lockUntil,
+          attemptsRemaining: 0
+        };
+      }
+
+      localStorage.setItem(`estatex_offline_attempts_${cleanEmail}`, String(nextAttempts));
+      const remainingAttempts = 3 - nextAttempts;
       setLoading(false);
       return { 
         success: false, 
-        message: 'Invalid credentials. Please enter password123, your registered password, or same ID & Password.',
+        message: `Invalid credentials. ${remainingAttempts} ${remainingAttempts === 1 ? 'attempt' : 'attempts'} remaining before a 5-minute security lockout.`,
         isLocked: false,
         remainingSeconds: 0,
         lockUntil: null,
-        attemptsRemaining: 2
+        attemptsRemaining: remainingAttempts
       };
     }
   };

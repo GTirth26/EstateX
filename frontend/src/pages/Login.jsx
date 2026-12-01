@@ -168,7 +168,13 @@ export const Login = () => {
       }
 
       // Check and sync active subscription for this email
-      const existingSubs = JSON.parse(localStorage.getItem('estatex_subscriptions') || '[]');
+      let existingSubs = [];
+      try {
+        const parsedSubs = JSON.parse(localStorage.getItem('estatex_subscriptions') || '[]');
+        existingSubs = Array.isArray(parsedSubs) ? parsedSubs : [];
+      } catch (e) {
+        existingSubs = [];
+      }
       const userSub = existingSubs.find(s => s.email && s.email.toLowerCase() === cleanEmail);
       
       let userPlan = 'starter';
@@ -196,12 +202,12 @@ export const Login = () => {
       }
 
       // Sync user profile name if provided
-      const authenticatedUser = result.user || {};
+      const resultUser = result.user || {};
       const userObj = {
-        _id: authenticatedUser._id,
-        name: name.trim() || authenticatedUser.name || cleanEmail.split('@')[0],
+        _id: resultUser._id,
+        name: name.trim() || resultUser.name || cleanEmail.split('@')[0],
         email: cleanEmail,
-        role: authenticatedUser.role || role,
+        role: resultUser.role || role,
         plan: userPlan,
         subscription: userSubDetails
       };
