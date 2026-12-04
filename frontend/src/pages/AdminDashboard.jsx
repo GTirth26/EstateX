@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCurrency } from '../contexts/CurrencyContext';
 import { mockProperties } from '../utils/mockProperties';
-import { FiShield, FiUser, FiCheckCircle, FiXCircle, FiActivity, FiLayers, FiLock, FiRefreshCw, FiDownload, FiCheck, FiX, FiFileText, FiPieChart, FiHelpCircle, FiClock, FiSend } from 'react-icons/fi';
+import { FiShield, FiUser, FiCheckCircle, FiXCircle, FiActivity, FiLayers, FiLock, FiRefreshCw, FiDownload, FiCheck, FiX, FiFileText, FiPieChart, FiHelpCircle, FiClock, FiSend, FiPlusCircle, FiTrash2 } from 'react-icons/fi';
 
 export const AdminDashboard = () => {
   const { user } = useAuth();
@@ -16,19 +16,61 @@ export const AdminDashboard = () => {
   const [supportTickets, setSupportTickets] = useState([]);
   const [dbStatus, setDbStatus] = useState('Connected (Live Node Sync)');
 
+  // Add Property Modal State
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [newPropTitle, setNewPropTitle] = useState('');
+  const [newPropPrice, setNewPropPrice] = useState('');
+  const [newPropCity, setNewPropCity] = useState('Ahmedabad');
+  const [newPropCountry, setNewPropCountry] = useState('India');
+  const [newPropAddress, setNewPropAddress] = useState('');
+  const [newPropType, setNewPropType] = useState('Villa');
+  const [newPropCategory, setNewPropCategory] = useState('buy');
+  const [newPropBeds, setNewPropBeds] = useState('4');
+  const [newPropBaths, setNewPropBaths] = useState('4');
+  const [newPropArea, setNewPropArea] = useState('4500');
+  const [newPropImage, setNewPropImage] = useState('');
+  const [newPropDesc, setNewPropDesc] = useState('');
+  const [addingProp, setAddingProp] = useState(false);
+  const [addPropMsg, setAddPropMsg] = useState('');
+
+  const safeParseJson = (key, fallback) => {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+
   const fetchLiveTelemetry = async () => {
     try {
-      // 1. Fetch Users
-      const savedUsers = JSON.parse(localStorage.getItem('estatex_registered_users') || '[]');
+      // 1. Fetch Users (handles both object map from AuthContext and legacy arrays safely)
+      const rawSavedUsers = safeParseJson('estatex_registered_users', {});
+      const normalizedSavedUsers = Array.isArray(rawSavedUsers)
+        ? rawSavedUsers
+        : Object.entries(rawSavedUsers).map(([email, info], idx) => ({
+            id: `reg_${idx}_${email}`,
+            name: info?.name || email.split('@')[0],
+            email,
+            role: info?.role || 'buyer',
+            status: 'Active'
+          }));
+
       const defaultUsers = [
+        { id: 'u0', name: 'gandhi tirth', email: 'tirthgandhi154@gmail.com', role: 'admin', status: 'Active' },
         { id: 'u1', name: 'System Administrator', email: 'admin@estatex.com', role: 'admin', status: 'Active' },
         { id: 'u2', name: 'Choudhary Chirag', email: 'chirag@estatex.com', role: 'seller', status: 'Active' },
         { id: 'u3', name: 'Alexander Vance', email: 'buyer@estatex.com', role: 'buyer', status: 'Active' }
       ];
-      setUsersList([...defaultUsers, ...savedUsers]);
+      const existingUserEmails = new Set(defaultUsers.map(u => u.email.toLowerCase()));
+      setUsersList([
+        ...defaultUsers,
+        ...normalizedSavedUsers.filter(u => u.email && !existingUserEmails.has(u.email.toLowerCase()))
+      ]);
 
       // 2. Fetch Subscriptions & Active Plans
-      const savedSubs = JSON.parse(localStorage.getItem('estatex_subscriptions') || '[]');
+      const savedSubsRaw = safeParseJson('estatex_subscriptions', []);
+      const savedSubs = Array.isArray(savedSubsRaw) ? savedSubsRaw : [];
       const defaultSubs = [
         {
           txnId: 'TXN-ESTX-994201',
@@ -59,41 +101,97 @@ export const AdminDashboard = () => {
           paymentDetails: 'Online UPI (chirag@oksbi)'
         }
       ];
-      // Merge saved and default (ensuring no duplicate emails)
-      const existingEmails = new Set(savedSubs.map(s => s.email.toLowerCase()));
+      const existingEmails = new Set(savedSubs.map(s => (s.email || '').toLowerCase()));
       const combinedSubs = [...savedSubs, ...defaultSubs.filter(d => !existingEmails.has(d.email.toLowerCase()))];
       setSubscriptionsList(combinedSubs);
 
-      // 3. Fetch Proposals / Properties
-      const savedProposals = JSON.parse(localStorage.getItem('estatex_seller_proposals') || '[]');
-      const defaultProposals = mockProperties.slice(0, 6).map(p => ({
-        id: p._id,
-        title: p.title,
-        owner: p.agent?.name || 'Verified Seller',
-        price: p.price,
-        city: p.city,
-        status: p.featured ? 'Approved' : 'Pending Review'
-      }));
-      setProposals([...savedProposals, ...defaultProposals]);
+      // 3. Fetch Proposals / Properties from Custom Store + Backend API + 15 Curated Catalog Properties
+      const customPropsRaw = safeParseJson('estatex_custom_properties', []);
+      const customProps = Array.isArray(customPropsRaw) ? customPropsRaw : [];
+
+      const savedProposalsRaw = safeParseJson('estatex_seller_proposals', []);
+      const savedProposals = Array.isArray(savedProposalsRaw) ? savedProposalsRaw : [];
+
+      const statusOverrides = safeParseJson('estatex_proposal_statuses', {});
+      const deletedIds = new Set(safeParseJson('estatex_deleted_properties', []));
+
+      let backendProps = [];
+      let isBackendUp = false;
+      try {
+        const [statusRes, propsRes] = await Promise.all([
+          fetch('http://localhost:5000/api/status'),
+          fetch('http://localhost:5000/api/properties')
+        ]);
+        if (statusRes.ok) {
+          isBackendUp = true;
+          setDbStatus('MongoDB & Node API Connected (Port 5000)');
+        }
+        if (propsRes.ok) {
+          const data = await propsRes.json();
+          if (Array.isArray(data)) backendProps = data;
+        }
+      } catch {
+        // Offline fallback handled below
+      }
+
+      if (!isBackendUp) {
+        setDbStatus('Live Storage Database Connected (Local Fallback Active)');
+      }
+
+      const toProposalRow = (p, isCustom = false) => {
+        const pid = String(p._id || p.id);
+        const defaultStatus = isCustom ? 'Approved' : (p.featured || p.luxuryCollection ? 'Approved' : 'Pending Review');
+        return {
+          id: pid,
+          title: p.title,
+          owner: p.sellerName || p.owner || p.agent?.name || 'Verified Seller',
+          price: Number(p.price) || 0,
+          city: p.city || 'Mumbai',
+          type: p.type || 'Villa',
+          isCustom,
+          status: statusOverrides[pid] || p.approvalStatus || defaultStatus
+        };
+      };
+
+      const seenIds = new Set();
+      const mergedProposals = [];
+
+      const pushUnique = (row) => {
+        if (!row.id || deletedIds.has(row.id) || seenIds.has(row.id)) return;
+        seenIds.add(row.id);
+        mergedProposals.push(row);
+      };
+
+      // Custom properties & explicit seller proposals first (so user-added listings show right at the top!)
+      customProps.forEach(p => pushUnique(toProposalRow(p, true)));
+      savedProposals.forEach(p => pushUnique(toProposalRow(p, true)));
+
+      // Backend properties (14 seeded + any added via API)
+      backendProps.forEach(p => pushUnique(toProposalRow(p, false)));
+
+      // Ensure at least 15 total catalog properties are available in Admin Dashboard
+      mockProperties.slice(0, 15).forEach(p => {
+        if (mergedProposals.length < 15 || isBackendUp === false) {
+          pushUnique(toProposalRow(p, false));
+        }
+      });
+
+      setProposals(mergedProposals);
 
       // 4. Fetch Audit Telemetry Logs
-      const savedLogs = JSON.parse(localStorage.getItem('estatex_activity_logs') || '[]');
+      const savedLogsRaw = safeParseJson('estatex_activity_logs', []);
+      const savedLogs = Array.isArray(savedLogsRaw) ? savedLogsRaw : [];
       const initialLog = { 
-        email: user?.email || 'admin@estatex.com', 
+        email: user?.email || 'tirthgandhi154@gmail.com', 
         role: 'admin', 
         action: 'Admin Telemetry Console Initialized', 
         timestamp: new Date().toLocaleString() 
       };
       setAuditLogs([initialLog, ...savedLogs]);
 
-      // 5. Test Backend API
-      const apiRes = await fetch('http://localhost:5000/api/status');
-      if (apiRes.ok) {
-        setDbStatus('MongoDB & Node API Connected (Port 5000)');
-      }
-
-      // 6. Fetch Support Escalations & Help Desk Tickets
-      const savedTickets = JSON.parse(localStorage.getItem('estatex_support_tickets') || '[]');
+      // 5. Fetch Support Escalations & Help Desk Tickets
+      const savedTicketsRaw = safeParseJson('estatex_support_tickets', []);
+      const savedTickets = Array.isArray(savedTicketsRaw) ? savedTicketsRaw : [];
       const defaultTickets = [
         {
           id: 'HD-910244',
@@ -136,17 +234,132 @@ export const AdminDashboard = () => {
   useEffect(() => {
     fetchLiveTelemetry();
     const interval = setInterval(fetchLiveTelemetry, 10000);
-    return () => clearInterval(interval);
+    window.addEventListener('estatex_properties_updated', fetchLiveTelemetry);
+    window.addEventListener('storage', fetchLiveTelemetry);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('estatex_properties_updated', fetchLiveTelemetry);
+      window.removeEventListener('storage', fetchLiveTelemetry);
+    };
   }, []);
+
+  const persistProposalStatus = (id, statusLabel) => {
+    const overrides = safeParseJson('estatex_proposal_statuses', {});
+    overrides[String(id)] = statusLabel;
+    localStorage.setItem('estatex_proposal_statuses', JSON.stringify(overrides));
+  };
 
   const handleApproveProposal = (id) => {
     setProposals(prev => prev.map(p => p.id === id ? { ...p, status: 'Approved' } : p));
+    persistProposalStatus(id, 'Approved');
     logAdminAction(`Approved Property Proposal ID: ${id}`);
   };
 
   const handleRejectProposal = (id) => {
     setProposals(prev => prev.map(p => p.id === id ? { ...p, status: 'Rejected' } : p));
+    persistProposalStatus(id, 'Rejected');
     logAdminAction(`Rejected Property Proposal ID: ${id}`);
+  };
+
+  const handleDeleteProperty = async (id) => {
+    setProposals(prev => prev.filter(p => p.id !== id));
+    const deletedIds = new Set(safeParseJson('estatex_deleted_properties', []));
+    deletedIds.add(String(id));
+    localStorage.setItem('estatex_deleted_properties', JSON.stringify([...deletedIds]));
+
+    const customProps = safeParseJson('estatex_custom_properties', []);
+    if (Array.isArray(customProps)) {
+      localStorage.setItem('estatex_custom_properties', JSON.stringify(customProps.filter(p => String(p._id) !== String(id))));
+    }
+
+    try {
+      const token = localStorage.getItem('estatex_token');
+      await fetch(`http://localhost:5000/api/properties/${id}`, {
+        method: 'DELETE',
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+      });
+    } catch {}
+
+    window.dispatchEvent(new Event('estatex_properties_updated'));
+    logAdminAction(`Removed Property Listing ID: ${id}`);
+  };
+
+  const handleAddPropertySubmit = async (e) => {
+    e.preventDefault();
+    if (!newPropTitle.trim() || !newPropPrice || !newPropCity.trim()) {
+      setAddPropMsg('Please enter Title, Price, and City.');
+      return;
+    }
+
+    setAddingProp(true);
+    setAddPropMsg('');
+
+    const fallbackImg = 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1200';
+    let newProperty = {
+      _id: 'custom_' + Date.now(),
+      title: newPropTitle.trim(),
+      description: newPropDesc.trim() || 'Curated luxury residence verified by EstateX Executive Oversight.',
+      price: Number(newPropPrice),
+      address: newPropAddress.trim() || `${newPropCity.trim()} Prime District`,
+      city: newPropCity.trim(),
+      country: newPropCountry.trim() || 'India',
+      type: newPropType,
+      category: newPropCategory,
+      bedrooms: Number(newPropBeds) || 4,
+      bathrooms: Number(newPropBaths) || 4,
+      area: Number(newPropArea) || 4500,
+      images: [newPropImage.trim() || fallbackImg],
+      status: 'AVAILABLE',
+      listingDate: new Date().toISOString().split('T')[0],
+      availableFrom: new Date().toISOString().split('T')[0],
+      sellerName: user?.name || 'gandhi tirth',
+      featured: true,
+      luxuryCollection: true,
+      agent: {
+        name: user?.name || 'gandhi tirth',
+        email: user?.email || 'tirthgandhi154@gmail.com',
+        phone: '+91 98765 43210'
+      }
+    };
+
+    try {
+      const token = localStorage.getItem('estatex_token');
+      const res = await fetch('http://localhost:5000/api/properties', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+          ...(user?.role ? { 'x-user-role': user.role } : {}),
+          ...(user?.name ? { 'x-user-name': user.name } : {}),
+          ...(user?.email ? { 'x-user-email': user.email } : {})
+        },
+        body: JSON.stringify(newProperty)
+      });
+      if (res.ok) {
+        const created = await res.json();
+        if (created && created._id) {
+          newProperty = { ...newProperty, ...created };
+        }
+      }
+    } catch {}
+
+    const existing = safeParseJson('estatex_custom_properties', []);
+    const list = Array.isArray(existing) ? existing : [];
+    localStorage.setItem('estatex_custom_properties', JSON.stringify([newProperty, ...list.filter(p => p._id !== newProperty._id)]));
+
+    window.dispatchEvent(new Event('estatex_properties_updated'));
+    window.dispatchEvent(new Event('storage'));
+    logAdminAction(`Added New Property: ${newProperty.title} (${newProperty.city})`);
+
+    setNewPropTitle('');
+    setNewPropPrice('');
+    setNewPropAddress('');
+    setNewPropImage('');
+    setNewPropDesc('');
+    setAddingProp(false);
+    setAddModalOpen(false);
+    setActiveTab('proposals');
+    fetchLiveTelemetry();
   };
 
   const toggleSubscriptionStatus = (email) => {
@@ -301,10 +514,16 @@ export const AdminDashboard = () => {
           <span className="px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-700 text-xs font-bold uppercase flex items-center gap-1.5">
             <FiCheckCircle size={14} /> {dbStatus}
           </span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setAddModalOpen(true)}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-md transition"
+            >
+              <FiPlusCircle size={14} /> Add Property
+            </button>
             <button 
               onClick={exportFullReport}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-slate-900 font-bold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-md transition"
+              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-md transition"
             >
               <FiDownload size={14} /> Export CSV / Excel
             </button>
@@ -413,18 +632,32 @@ export const AdminDashboard = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 animate-fadeIn">
           {/* Recent Proposals Card */}
           <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
-            <h3 className="text-base font-extrabold uppercase font-display text-slate-900">
-              Recent Property Proposals
-            </h3>
+            <div className="flex justify-between items-center">
+              <h3 className="text-base font-extrabold uppercase font-display text-slate-900">
+                Recent Property Proposals ({proposals.length})
+              </h3>
+              <button
+                onClick={() => setActiveTab('proposals')}
+                className="text-xs font-bold text-blue-600 hover:text-blue-700 uppercase cursor-pointer"
+              >
+                View All ({proposals.length}) →
+              </button>
+            </div>
             <div className="space-y-3">
-              {proposals.slice(0, 4).map(prop => (
+              {proposals.slice(0, 6).map(prop => (
                 <div key={prop.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between items-center text-xs">
                   <div>
-                    <h4 className="font-bold text-slate-900">{prop.title}</h4>
+                    <h4 className="font-bold text-slate-900 flex items-center gap-2">
+                      {prop.title}
+                      {prop.isCustom && (
+                        <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[9px] font-bold uppercase">New</span>
+                      )}
+                    </h4>
                     <p className="text-[11px] text-slate-500">{prop.city} // {formatPrice(prop.price)}</p>
                   </div>
                   <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
-                    prop.status === 'Approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                    prop.status === 'Approved' ? 'bg-emerald-100 text-emerald-700' : 
+                    prop.status === 'Rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'
                   }`}>
                     {prop.status}
                   </span>
@@ -458,17 +691,26 @@ export const AdminDashboard = () => {
       {/* ================= TAB 2: PROPOSALS MANAGEMENT ================= */}
       {activeTab === 'proposals' && (
         <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6 animate-fadeIn">
-          <div className="flex justify-between items-center border-b border-slate-100 pb-4">
-            <h3 className="text-lg font-extrabold uppercase font-display text-slate-900">
-              Property Proposal Approval Node
-            </h3>
-            <span className="text-xs text-slate-500">Live listings submission queue</span>
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h3 className="text-lg font-extrabold uppercase font-display text-slate-900">
+                Property Proposal Approval Node ({proposals.length} Holdings)
+              </h3>
+              <span className="text-xs text-slate-500">Live listings catalog & newly submitted property queue</span>
+            </div>
+            <button
+              onClick={() => setAddModalOpen(true)}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-sm transition"
+            >
+              <FiPlusCircle size={14} /> Add New Property
+            </button>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-100 text-slate-700 uppercase font-bold border-b border-slate-200">
                 <tr>
+                  <th className="p-3.5">#</th>
                   <th className="p-3.5">Property Title</th>
                   <th className="p-3.5">Owner / Submitter</th>
                   <th className="p-3.5">Target Price</th>
@@ -478,9 +720,17 @@ export const AdminDashboard = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {proposals.map(prop => (
+                {proposals.map((prop, index) => (
                   <tr key={prop.id} className="hover:bg-slate-50 transition">
-                    <td className="p-3.5 font-bold text-slate-900">{prop.title}</td>
+                    <td className="p-3.5 text-slate-400 font-bold">{index + 1}</td>
+                    <td className="p-3.5 font-bold text-slate-900">
+                      <div className="flex items-center gap-2">
+                        <span>{prop.title}</span>
+                        {prop.isCustom && (
+                          <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[9px] font-bold uppercase">New</span>
+                        )}
+                      </div>
+                    </td>
                     <td className="p-3.5 text-slate-600">{prop.owner}</td>
                     <td className="p-3.5 font-bold text-blue-600">{formatPrice(prop.price)}</td>
                     <td className="p-3.5 text-slate-600">{prop.city}</td>
@@ -492,19 +742,28 @@ export const AdminDashboard = () => {
                         {prop.status}
                       </span>
                     </td>
-                    <td className="p-3.5 text-right space-x-2">
-                      <button
-                        onClick={() => handleApproveProposal(prop.id)}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-900 font-bold text-[11px] uppercase cursor-pointer transition shadow-xs"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        onClick={() => handleRejectProposal(prop.id)}
-                        className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-slate-900 font-bold text-[11px] uppercase cursor-pointer transition shadow-xs"
-                      >
-                        Reject
-                      </button>
+                    <td className="p-3.5 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => handleApproveProposal(prop.id)}
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] uppercase cursor-pointer transition shadow-xs"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          onClick={() => handleRejectProposal(prop.id)}
+                          className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-white font-bold text-[10px] uppercase cursor-pointer transition shadow-xs"
+                        >
+                          Reject
+                        </button>
+                        <button
+                          onClick={() => handleDeleteProperty(prop.id)}
+                          className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 cursor-pointer transition"
+                          title="Delete Listing"
+                        >
+                          <FiTrash2 size={13} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -967,6 +1226,190 @@ export const AdminDashboard = () => {
             </div>
           </div>
 
+        </div>
+      )}
+
+      {/* ================= ADD PROPERTY MODAL ================= */}
+      {addModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fadeIn">
+          <div className="max-w-xl w-full bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 sm:p-8 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[10px] text-emerald-600 uppercase font-bold tracking-widest block">
+                  Executive Inventory Control
+                </span>
+                <h3 className="text-lg font-extrabold uppercase font-display text-slate-900">
+                  Add New Property Listing
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddModalOpen(false)}
+                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+              >
+                <FiX size={16} />
+              </button>
+            </div>
+
+            {addPropMsg && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                {addPropMsg}
+              </div>
+            )}
+
+            <form onSubmit={handleAddPropertySubmit} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-slate-700 block mb-1">Property Title *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Sindhu Bhavan Sky Villa"
+                    value={newPropTitle}
+                    onChange={(e) => setNewPropTitle(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-slate-700 block mb-1">Price (INR) *</label>
+                  <input
+                    type="number"
+                    required
+                    placeholder="e.g. 95000000"
+                    value={newPropPrice}
+                    onChange={(e) => setNewPropPrice(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-slate-700 block mb-1">City *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newPropCity}
+                    onChange={(e) => setNewPropCity(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-slate-700 block mb-1">Country</label>
+                  <input
+                    type="text"
+                    value={newPropCountry}
+                    onChange={(e) => setNewPropCountry(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-slate-700 block mb-1">Type</label>
+                  <select
+                    value={newPropType}
+                    onChange={(e) => setNewPropType(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="Villa">Villa</option>
+                    <option value="Penthouse">Penthouse</option>
+                    <option value="Apartment">Apartment</option>
+                    <option value="Mansion">Mansion</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-slate-700 block mb-1">Category</label>
+                  <select
+                    value={newPropCategory}
+                    onChange={(e) => setNewPropCategory(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900"
+                  >
+                    <option value="buy">For Sale</option>
+                    <option value="rent">For Rent</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-slate-700 block mb-1">Beds</label>
+                  <input
+                    type="number"
+                    value={newPropBeds}
+                    onChange={(e) => setNewPropBeds(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-slate-700 block mb-1">Baths</label>
+                  <input
+                    type="number"
+                    value={newPropBaths}
+                    onChange={(e) => setNewPropBaths(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-slate-700 block mb-1">Area (SqFt)</label>
+                  <input
+                    type="number"
+                    value={newPropArea}
+                    onChange={(e) => setNewPropArea(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold uppercase text-slate-700 block mb-1">Street Address</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Sindhu Bhavan Road, Bodakdev"
+                  value={newPropAddress}
+                  onChange={(e) => setNewPropAddress(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold uppercase text-slate-700 block mb-1">Image URL (Optional)</label>
+                <input
+                  type="url"
+                  placeholder="https://images.unsplash.com/..."
+                  value={newPropImage}
+                  onChange={(e) => setNewPropImage(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold uppercase text-slate-700 block mb-1">Description</label>
+                <textarea
+                  rows={2}
+                  placeholder="Describe luxury amenities & features..."
+                  value={newPropDesc}
+                  onChange={(e) => setNewPropDesc(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-900 resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAddModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold uppercase cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={addingProp}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold uppercase cursor-pointer shadow-md"
+                >
+                  {addingProp ? 'Saving...' : 'Publish to Catalog & Dashboard'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 

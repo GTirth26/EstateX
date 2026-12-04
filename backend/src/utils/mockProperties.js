@@ -357,5 +357,30 @@ export const mockProperties = [
     closingDate: null,
     buyerName: null,
     isLocked: false
+  },
+  {
+    _id: 'mon1',
+    title: 'Monte Carlo Harbor Sky Penthouse',
+    description: 'Panoramic Formula 1 track & Mediterranean yacht harbor penthouse with private rooftop infinity pool and helipad access.',
+    price: 420000000, // ₹42.0 Crore
+    address: 'Port Hercule, Monte Carlo',
+    city: 'Monaco',
+    country: 'Monaco',
+    bedrooms: 5,
+    bathrooms: 6,
+    area: 8900,
+    category: 'buy',
+    type: 'Penthouse',
+    status: 'AVAILABLE',
+    images: [
+      'https://images.unsplash.com/photo-1613977257363-707ba9348227?w=1200',
+      'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=1200'
+    ],
+    featured: true,
+    luxuryCollection: true,
+    openingDate: '18 Nov 2026',
+    closingDate: null,
+    buyerName: null,
+    isLocked: false
   }
 ];

@@ -47,8 +47,12 @@ export const mockDb = {
 
   insert: (collectionName, item) => {
     let col = getCollection(collectionName);
-    const newItem = { _id: String(Date.now()), createdAt: new Date(), ...item };
-    col.push(newItem);
+    const newItem = { _id: item._id || String(Date.now()), createdAt: new Date(), ...item };
+    if (collectionName === 'properties') {
+      col.unshift(newItem);
+    } else {
+      col.push(newItem);
+    }
     
     // Log live audit action
     auditLogsCollection.push({

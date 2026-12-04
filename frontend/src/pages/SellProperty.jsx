@@ -27,21 +27,47 @@ export const SellProperty = () => {
   const [success, setSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Handle direct file upload from PC
+  // Handle direct file upload from PC with safe canvas compression for localStorage + API
   const handleFileUpload = (e) => {
     const file = e.target.files[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        setErrorMsg('Image size must be less than 5MB.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result);
-        setImageUrl(reader.result);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setErrorMsg('Image size must be less than 10MB.');
+      return;
     }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const dataUrl = reader.result;
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1200;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL('image/jpeg', 0.78);
+        setImagePreview(compressed);
+        setImageUrl(compressed);
+      };
+      img.onerror = () => {
+        setImagePreview(dataUrl);
+        setImageUrl(dataUrl);
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSubmit = async (e) => {
@@ -55,7 +81,8 @@ export const SellProperty = () => {
     setErrorMsg('');
     setLoading(true);
 
-    const newProperty = {
+    const fallbackImg = 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1200';
+    let newProperty = {
       _id: 'custom_' + Date.now(),
       title: title.trim(),
       description: description.trim() || 'Exclusive luxury residence in a prime neighborhood with bespoke architectural finishes.',
@@ -69,7 +96,7 @@ export const SellProperty = () => {
       bathrooms: Number(bathrooms) || 2,
       area: Number(area) || 3500,
       images: [
-        imageUrl || imagePreview || 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1200'
+        imageUrl || imagePreview || fallbackImg
       ],
       status: 'AVAILABLE',
       listingDate: new Date().toISOString().split('T')[0],
@@ -87,24 +114,52 @@ export const SellProperty = () => {
     };
 
     try {
-      // 1. Try Backend API (if active)
+      // 1. Try Backend API (sending token when available)
       try {
-        await fetch('http://localhost:5000/api/properties', {
+        const token = localStorage.getItem('estatex_token');
+        const headers = {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+          ...(user?.role ? { 'x-user-role': user.role } : {}),
+          ...(user?.name ? { 'x-user-name': user.name } : {}),
+          ...(user?.email ? { 'x-user-email': user.email } : {})
+        };
+        const res = await fetch('http://localhost:5000/api/properties', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify(newProperty)
         });
+        if (res.ok) {
+          const created = await res.json();
+          if (created && created._id) {
+            newProperty = { ...newProperty, ...created };
+          }
+        }
       } catch (backendError) {
         console.warn('Backend API offline, persisting property to local client store:', backendError);
       }
 
-      // 2. Guaranteed LocalStorage Persistence
-      const existing = JSON.parse(localStorage.getItem('estatex_custom_properties') || '[]');
-      existing.unshift(newProperty);
-      localStorage.setItem('estatex_custom_properties', JSON.stringify(existing));
+      // 2. Guaranteed LocalStorage Persistence (with QuotaExceededError safety fallback)
+      let existing = [];
+      try {
+        const parsed = JSON.parse(localStorage.getItem('estatex_custom_properties') || '[]');
+        existing = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        existing = [];
+      }
 
-      // 3. Trigger global update event
+      const updatedList = [newProperty, ...existing.filter(p => p._id !== newProperty._id)];
+      try {
+        localStorage.setItem('estatex_custom_properties', JSON.stringify(updatedList));
+      } catch (quotaErr) {
+        // Retry with lightweight image URL if base64 exceeded storage quota
+        const lightProp = { ...newProperty, images: [fallbackImg] };
+        localStorage.setItem('estatex_custom_properties', JSON.stringify([lightProp, ...existing.slice(0, 14)]));
+      }
+
+      // 3. Trigger global update events so Properties & AdminDashboard sync immediately
       window.dispatchEvent(new Event('estatex_properties_updated'));
+      window.dispatchEvent(new Event('storage'));
 
       setSuccess(true);
       setTimeout(() => {

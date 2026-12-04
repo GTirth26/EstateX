@@ -14,6 +14,20 @@ export const protect = async (req, res, next) => {
   }
 
   try {
+    if (token.startsWith('demo-jwt-token-') || token.startsWith('demo-token-')) {
+      const requestedRole = req.headers['x-user-role'];
+      const safeRole = requestedRole === 'seller' ? 'seller' : 'buyer';
+      req.user = {
+        _id: 'demo_client_' + Date.now(),
+        id: 'demo_client',
+        name: req.headers['x-user-name'] || 'Verified Client',
+        email: req.headers['x-user-email'] || 'client@estatex.com',
+        role: safeRole,
+        isVerified: true
+      };
+      return next();
+    }
+
     if (token.startsWith('mock_jwt_token_for_')) {
       const role = token.replace('mock_jwt_token_for_', '');
       let mockUser = mockDb.findOne('users', u => u.role === role);
@@ -75,6 +89,20 @@ export const optionalAuth = async (req, res, next) => {
   }
 
   try {
+    if (token.startsWith('demo-jwt-token-') || token.startsWith('demo-token-')) {
+      const requestedRole = req.headers['x-user-role'];
+      const safeRole = requestedRole === 'seller' ? 'seller' : 'buyer';
+      req.user = {
+        _id: 'demo_client_' + Date.now(),
+        id: 'demo_client',
+        name: req.headers['x-user-name'] || 'Verified Client',
+        email: req.headers['x-user-email'] || 'client@estatex.com',
+        role: safeRole,
+        isVerified: true
+      };
+      return next();
+    }
+
     if (token.startsWith('mock_jwt_token_for_')) {
       const role = token.replace('mock_jwt_token_for_', '');
       let mockUser = mockDb.findOne('users', u => u.role === role);

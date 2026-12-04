@@ -174,17 +174,38 @@ export const getPropertyById = async (req, res) => {
 
 export const createProperty = async (req, res) => {
   try {
-    const propertyData = {
-      ...req.body,
-      agent: req.user?._id || 'admin',
-      status: req.body.status || (req.user?.role === 'admin' ? 'AVAILABLE' : 'AVAILABLE'),
-      createdAt: new Date()
-    };
+    const isMockMode = process.env.USE_MOCK_DB === 'true' || !process.env.MONGODB_URI;
+    const rawBody = { ...req.body };
 
-    if (process.env.USE_MOCK_DB === 'true' || !process.env.MONGODB_URI) {
+    if (isMockMode) {
+      const propertyData = {
+        ...rawBody,
+        _id: rawBody._id || ('prop_' + Date.now()),
+        agent: rawBody.agent || {
+          _id: req.user?._id || 'admin',
+          name: rawBody.sellerName || req.user?.name || 'Verified Seller',
+          email: req.user?.email || 'concierge@estatex.com'
+        },
+        sellerName: rawBody.sellerName || rawBody.agent?.name || req.user?.name || 'Verified Seller',
+        status: rawBody.status || 'AVAILABLE',
+        featured: rawBody.featured !== undefined ? rawBody.featured : true,
+        createdAt: new Date()
+      };
       const created = mockDb.insert('properties', propertyData);
       return res.status(201).json(created);
     }
+
+    // MongoDB mode: sanitize _id and agent ObjectId
+    delete rawBody._id;
+    const agentObjectId = (req.user?._id && /^[0-9a-fA-F]{24}$/.test(String(req.user._id))) ? req.user._id : undefined;
+    delete rawBody.agent;
+    const propertyData = {
+      ...rawBody,
+      ...(agentObjectId ? { agent: agentObjectId } : {}),
+      status: rawBody.status || 'AVAILABLE',
+      featured: rawBody.featured !== undefined ? rawBody.featured : true,
+      createdAt: new Date()
+    };
 
     const property = await Property.create(propertyData);
     res.status(201).json(property);

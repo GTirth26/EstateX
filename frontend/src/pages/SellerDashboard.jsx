@@ -34,6 +34,34 @@ export const SellerDashboard = () => {
     }
   ]);
 
+  useEffect(() => {
+    const syncSellerListings = () => {
+      try {
+        const custom = JSON.parse(localStorage.getItem('estatex_custom_properties') || '[]');
+        if (Array.isArray(custom) && custom.length > 0) {
+          const mapped = custom.map(c => ({
+            _id: c._id,
+            title: c.title,
+            city: c.city,
+            price: Number(c.price) || 0,
+            status: 'Approved',
+            views: 120,
+            saves: 14,
+            leads: 3,
+            created: c.listingDate || 'Today'
+          }));
+          setListings(prev => {
+            const existingIds = new Set(mapped.map(m => m._id));
+            return [...mapped, ...prev.filter(p => !existingIds.has(p._id))];
+          });
+        }
+      } catch {}
+    };
+    syncSellerListings();
+    window.addEventListener('estatex_properties_updated', syncSellerListings);
+    return () => window.removeEventListener('estatex_properties_updated', syncSellerListings);
+  }, []);
+
   return (
     <div className="space-y-8 relative text-slate-900 font-mono">
       
