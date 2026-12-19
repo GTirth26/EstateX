@@ -1,35 +1,33 @@
 # Dependencies
 node_modules/
-**/node_modules/
+backend/node_modules/
+frontend/node_modules/
 
-# Production build outputs
+# Build output
 dist/
-**/dist/
+frontend/dist/
 build/
-**/build/
 
-# Environment variables & local secrets
+# Environment & secrets
 .env
-.env.*
-!.env.example
-*.local
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
+*.pem
+*.key
 
-# Cache and testing artifacts
-.playwright-mcp/
-.system_generated/
+# Logs & temp
 *.log
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+other/test_out.txt
 
-# Editor & OS artifacts
-.vscode/
-.idea/
+# Personal / academic documents
+*.docx
+other/*.docx
+
+# OS & IDE
 .DS_Store
 Thumbs.db
-
-# Scratch and temp files
-test_out.txt
-*.tmp
-test_kill.bat
-
+.vscode/
+.idea/

@@ -1,90 +1,107 @@
-# EstateX AI – Smart Luxury Real Estate & Sovereign Advisory Platform
+# EstateX AI — Real Estate Web Application
 
-[![React](https://img.shields.io/badge/React-19.2-blue?logo=react)](https://react.dev/)
-[![Node.js](https://img.shields.io/badge/Node.js-18%2B-green?logo=node.js)](https://nodejs.org/)
-[![Vite](https://img.shields.io/badge/Vite-8.1-646CFF?logo=vite)](https://vitejs.dev/)
-[![TailwindCSS](https://img.shields.io/badge/TailwindCSS-v4-38BDF8?logo=tailwindcss)](https://tailwindcss.com/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Ready-47A248?logo=mongodb)](https://mongodb.com/)
-[![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
-
-> **EstateX AI** is an institutional-grade, responsive real estate web application built for high-net-worth investors, luxury homebuyers, and private wealth client advisors across global gateway hubs including **Mumbai**, **London**, **Dubai**, **New York**, **Ahmedabad (GIFT City)**, and **Singapore**.
+A full-stack real estate discovery and administration platform built with **React 19**, **Vite 8**, **Tailwind CSS**, **Node.js**, **Express**, and **MongoDB** (with an in-memory mock database fallback for local development).
 
 ---
 
-## 🌟 Key Platform Highlights
+## Overview & Problem Statement
 
-### 1. 🛡️ Advanced Authentication & Brute-Force Lockout Security
-- **Mandatory User ID Validation:** Password field remains securely locked and disabled until a verified User ID or Email Address is entered.
-- **3-Attempt Lockout Cooldown:** 3 consecutive incorrect password attempts strictly triggers an automated **5-minute security cooldown (`300s`)**.
-- **Per-User Isolation:** Lockout state is isolated specifically to the targeted User ID. Other accounts remain unaffected.
-- **Real-Time Countdown Clock:** Second-by-second countdown timer (`04:59`...) prevents unauthorized attempts during cooldown.
-- **Sovereign Loading Screen:** Smooth animated luxury transition screen (`User Login` ➔ `Dual-Orbit Loader` ➔ `Home Screen`).
+Property buyers, sellers, and administrators often need a single responsive web interface to browse curated listings, submit inquiries, manage inventory, and enforce account security without setting up complex cloud infrastructure. EstateX AI provides a local-first full-stack architecture with dual MongoDB / MockDB support and hardened authentication middleware.
 
-### 2. 🏛️ Global Luxury Real Estate Engine
-- **Curated Gateway Portfolios:** High-resolution architectural photography across 11+ verified luxury penthouses, waterfront villas, and bespoke estates.
-- **Live Multi-Currency Settlement:** Real-time localized pricing toggle across **₹ INR**, **$ USD**, **€ EUR**, **£ GBP**, and **د.إ AED**.
-- **Interactive Search & Spatial Filters:** Filter estates by location, target budget, bedroom capacity, and property classification.
+## Key Features
 
-### 3. 📊 Market Intelligence Reports Hub (`/reports`)
-- Comprehensive market reports covering 6 global gateway metropolises.
-- Average Price/Sq.Ft, YoY capital appreciation indexes, net rental yields, and institutional HNW inflows.
-- Dynamic **"Download Brief Dossier"** executive summary generators.
+- **Property Discovery & Filtering:** Browse listings with search, budget, location, and classification filters (`frontend/src/pages/Properties.jsx`).
+- **Market Reports & Help Center:** Static/interactive city market overview (`/reports`) and concierge FAQ/ticket UI (`/help`).
+- **Multi-Currency Display:** Client-side price toggling across INR, USD, EUR, GBP, and AED.
+- **Hardened Authentication:**
+  - `bcryptjs` password hashing.
+  - Per-account brute-force lockout (`3` failed attempts → `5-minute` cooldown) plus IP rate limiting on `/api/` and `/api/auth/*`.
+  - Ephemeral CSPRNG JWT secret fallback when `JWT_SECRET` is unset (no hardcoded string fallback).
+  - Public signup whitelists `buyer` and `seller` roles only (`admin` cannot be self-assigned).
+  - Helmet security headers (`CSP`, `HSTS`, `X-Frame-Options`, `Referrer-Policy`) and allowlisted CORS origins.
+  - TLS certificate verification enabled (`rejectUnauthorized: true`) on the native SMTP client.
+- **Admin Dashboard:** Listing management and activity log view for authenticated administrators.
 
-### 4. 🛎️ Concierge Help & Support Center (`/help`)
-- Searchable knowledge base across Acquisitions, Listing Estates, AI Advisor, Financing & Escrow, and Legal & Tax structuring.
-- Interactive support ticket dispatch generating persistent tracking reference IDs (`HD-XXXXXX`).
-- 24/7 Escrow hotline and WhatsApp Concierge integration.
+## Technology Stack
 
-### 5. 📱 Universal Zero-Break Responsive Architecture
-- Verified across **320px, 375px, 390px, 430px, 768px, 1024px, 1280px, 1440px, and 1920px**.
-- Guaranteed zero horizontal overflow (`hasOverflow: false`) on all mobile, tablet, and widescreen devices.
+| Layer | Technologies |
+|---|---|
+| **Frontend** | React 19, Vite 8, React Router v7, Tailwind CSS, Framer Motion, React Icons |
+| **Backend** | Node.js (ESM), Express 4, Mongoose 8 (optional MongoDB), `bcryptjs`, `jsonwebtoken`, `helmet`, `express-rate-limit` |
+| **Testing & CI** | Node.js built-in `assert` suite (`backend/tests/verify-all.js`), GitHub Actions (`ci.yml` + `deploy.yml`) |
 
----
+## Folder Structure
 
-## 🛠️ Tech Stack & Architecture
+```text
+EstateX/
+├── frontend/               # React 19 + Vite 8 + Tailwind CSS UI
+│   └── src/
+│       ├── contexts/       # AuthContext
+│       ├── pages/          # Home, Properties, Login, Register, AdminDashboard, Reports, Help
+│       └── utils/          # Client helpers & mock property data
+├── backend/                # Node.js + Express REST API
+│   ├── src/
+│   │   ├── config/         # DB connection & ephemeral/env JWT secret helper
+│   │   ├── controllers/    # Auth, properties, AI, newsletter controllers
+│   │   ├── middleware/     # JWT protect & role-based authorize middleware
+│   │   ├── models/         # Mongoose schemas
+│   │   ├── routes/         # Express routes
+│   │   ├── services/       # Native TLS SMTP OTP service
+│   │   └── utils/          # MockDB fallback & seed data
+│   └── tests/
+│       └── verify-all.js   # Automated auth/security verification tests
+├── other/                  # Architecture diagrams & local launcher scripts
+├── .github/                # CI tests/build, GitHub Pages deploy & Dependabot
+├── SECURITY.md
+└── LICENSE
+```
 
-- **Frontend:** React 19, Vite 8, React Router v7, Tailwind CSS, Framer Motion, Lucide & React Icons.
-- **Backend:** Node.js, Express.js, MongoDB (Mongoose) + Dual-mode in-memory MockDB fallback.
-- **Security:** JWT authentication, Bcrypt password hashing, rate limiting, and role-based access control (RBAC).
-- **Testing:** Automated regression test suite (`tests/verify-all.js`) & Playwright E2E browser automation.
+## Installation & Execution
 
----
-
-## 🚀 Local Development Setup
-
-### 1. Clone the repository
+### 1. Clone
 ```bash
 git clone https://github.com/GTirth26/EstateX.git
 cd EstateX
 ```
 
-### 2. Backend Setup
+### 2. Backend Setup & Run
 ```bash
 cd backend
 npm install
-npm run dev
-# Server running at http://localhost:5000
+# Optional: configure backend/.env from .env.example (MONGODB_URI, JWT_SECRET, ALLOWED_ORIGINS, SMTP_*)
+npm start
+# Runs at http://localhost:5000 (health check: /api/status)
 ```
 
-### 3. Frontend Setup
+### 3. Frontend Setup & Run
 ```bash
 cd ../frontend
 npm install
 npm run dev
-# Frontend live at http://localhost:5173
+# Runs at http://localhost:5173
 ```
 
-### 4. Run Automated Tests
+### 4. Run Tests & Production Build
 ```bash
 cd ../backend
 npm test
-# Runs 15/15 comprehensive security & data integrity checks
+
+cd ../frontend
+npm run build
 ```
 
----
+## Known Limitations
 
-## 👤 Author & Credits
+- The default frontend API base URL targets `http://localhost:5000/api` (configure an environment variable or deployed backend URL for live full-stack hosting).
+- In-memory `mockDb` and `securityLockoutTracker` reset when the Node process restarts.
+- `other/*.docx` documents are excluded from version control to protect personal/academic information.
 
-- **Author:** [Tirth Gandhi (GTirth26)](https://github.com/GTirth26)
-- **Repository:** [https://github.com/GTirth26/EstateX](https://github.com/GTirth26/EstateX)
-- **Project:** EstateX AI Smart Real Estate Platform
+## Future Improvements
+
+- Externalize frontend API base URL via `VITE_API_URL`.
+- Persist rate-limit and lockout telemetry in Redis for multi-instance deployments.
+- Add automated Playwright end-to-end tests in CI.
+
+## License
+
+MIT License — see [LICENSE](LICENSE).

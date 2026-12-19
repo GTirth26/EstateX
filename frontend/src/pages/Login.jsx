@@ -72,12 +72,6 @@ export const Login = () => {
       }
     }
 
-    // Auto-assist for canonical admin
-    if (cleanEmail === 'tirthgandhi154@gmail.com') {
-      if (!name) setName('gandhi tirth');
-      setRole('admin');
-    }
-
     // Query backend security telemetry for this specific user
     let isCancelled = false;
     if (checkLockout) {
@@ -258,7 +252,7 @@ export const Login = () => {
             onComplete={() => {
               const cleanEmail = email.trim().toLowerCase();
               const effectiveRole = authenticatedUser?.role || role;
-              if (effectiveRole === 'admin' || cleanEmail.includes('admin') || cleanEmail === 'tirthgandhi154@gmail.com') {
+              if (effectiveRole === 'admin') {
                 navigate('/admin/dashboard');
               } else {
                 navigate('/');

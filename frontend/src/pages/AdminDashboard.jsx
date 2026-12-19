@@ -57,10 +57,9 @@ export const AdminDashboard = () => {
           }));
 
       const defaultUsers = [
-        { id: 'u0', name: 'gandhi tirth', email: 'tirthgandhi154@gmail.com', role: 'admin', status: 'Active' },
         { id: 'u1', name: 'System Administrator', email: 'admin@estatex.com', role: 'admin', status: 'Active' },
-        { id: 'u2', name: 'Choudhary Chirag', email: 'chirag@estatex.com', role: 'seller', status: 'Active' },
-        { id: 'u3', name: 'Alexander Vance', email: 'buyer@estatex.com', role: 'buyer', status: 'Active' }
+        { id: 'u2', name: 'Kabir Singhania', email: 'seller@estatex.com', role: 'seller', status: 'Active' },
+        { id: 'u3', name: 'Ayaan Sharma', email: 'buyer@estatex.com', role: 'buyer', status: 'Active' }
       ];
       const existingUserEmails = new Set(defaultUsers.map(u => u.email.toLowerCase()));
       setUsersList([
@@ -182,7 +181,7 @@ export const AdminDashboard = () => {
       const savedLogsRaw = safeParseJson('estatex_activity_logs', []);
       const savedLogs = Array.isArray(savedLogsRaw) ? savedLogsRaw : [];
       const initialLog = { 
-        email: user?.email || 'tirthgandhi154@gmail.com', 
+        email: user?.email || 'admin@estatex.com', 
         role: 'admin', 
         action: 'Admin Telemetry Console Initialized', 
         timestamp: new Date().toLocaleString() 
@@ -312,13 +311,13 @@ export const AdminDashboard = () => {
       status: 'AVAILABLE',
       listingDate: new Date().toISOString().split('T')[0],
       availableFrom: new Date().toISOString().split('T')[0],
-      sellerName: user?.name || 'gandhi tirth',
+      sellerName: user?.name || 'EstateX Advisor',
       featured: true,
       luxuryCollection: true,
       agent: {
-        name: user?.name || 'gandhi tirth',
-        email: user?.email || 'tirthgandhi154@gmail.com',
-        phone: '+91 98765 43210'
+        name: user?.name || 'EstateX Advisor',
+        email: user?.email || 'admin@estatex.com',
+        phone: '+91 00000 00000'
       }
     };
 

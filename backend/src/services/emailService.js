@@ -21,7 +21,7 @@ export const sendNativeSmtp = async ({ to, subject, html, text }) => {
 
   return new Promise((resolve) => {
     try {
-      const socket = tls.connect(port, host, { rejectUnauthorized: false }, () => {
+      const socket = tls.connect(port, host, { rejectUnauthorized: true }, () => {
         let step = 0;
 
         const send = (cmd) => {

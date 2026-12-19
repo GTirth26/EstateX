@@ -32,7 +32,7 @@ export const seedDatabase = async () => {
     const sellerUser = await User.create({
       name: 'Kabir Singhania',
       email: 'seller@estatex.com',
-      password: userPassword,
+      password: standardPassword,
       role: 'seller',
       agencyName: 'Singhania Sovereign Estates',
       isVerified: true
@@ -41,7 +41,7 @@ export const seedDatabase = async () => {
     const buyerUser = await User.create({
       name: 'Ayaan Sharma',
       email: 'buyer@estatex.com',
-      password: userPassword,
+      password: standardPassword,
       role: 'buyer',
       isVerified: true
     });

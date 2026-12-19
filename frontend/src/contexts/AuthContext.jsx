@@ -155,13 +155,12 @@ export const AuthProvider = ({ children }) => {
         localStorage.removeItem(`estatex_offline_attempts_${cleanEmail}`);
       }
 
-      const isTirthAdmin = cleanEmail === 'tirthgandhi154@gmail.com';
-      const isAdmin = isTirthAdmin || cleanEmail === 'admin@estatex.com' || cleanEmail === 'admin' || cleanEmail.includes('admin');
+      const isAdmin = cleanEmail === 'admin@estatex.com';
       const isSeller = cleanEmail.includes('seller') || cleanEmail.includes('agent');
       const role = isAdmin ? 'admin' : (isSeller ? 'seller' : 'buyer');
-      const demoToken = 'demo-jwt-token-' + Date.now();
+      const demoToken = 'demo-session-' + Date.now();
       
-      // Check if user was registered in local session
+      // Check if user was registered in local demo session
       let registeredAccount = null;
       try {
         const registeredUsers = JSON.parse(localStorage.getItem('estatex_registered_users') || '{}');
@@ -171,14 +170,11 @@ export const AuthProvider = ({ children }) => {
       }
       const isRegisteredMatch = Boolean(registeredAccount && registeredAccount.password === password);
 
-      // Valid for Tirth admin, password123, matching ID & Password rule, or registered account
-      const isTirthPasswordValid = isTirthAdmin && (password === 'Tirth@1980' || password === 'password123');
-      const isStandardValid = password === 'password123' || password === cleanEmail || password === (email || '').trim();
-
-      if (isTirthPasswordValid || isStandardValid || isRegisteredMatch) {
+      // Offline UI demo mode accepts only explicitly registered session accounts
+      if (isRegisteredMatch) {
         const demoUser = {
-          _id: isTirthAdmin ? 'u0-tirth' : ('demo-' + cleanEmail.replace(/[^a-zA-Z0-9]/g, '')),
-          name: registeredAccount?.name || (isTirthAdmin ? 'gandhi tirth' : (isAdmin ? 'System Administrator' : cleanEmail.split('@')[0])),
+          _id: 'demo-' + cleanEmail.replace(/[^a-zA-Z0-9]/g, ''),
+          name: registeredAccount?.name || cleanEmail.split('@')[0],
           email: cleanEmail,
           role: registeredAccount?.role || role
         };

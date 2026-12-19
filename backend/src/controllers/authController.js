@@ -1,22 +1,36 @@
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
 import { mockDb } from '../utils/mockDb.js';
 import { dispatchRegistrationOtp, verifyOtpCode } from '../services/emailService.js';
 
+import { getJwtSecret } from '../config/jwt.js';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'estatex_secret_key', {
+  return jwt.sign({ id }, getJwtSecret(), {
     expiresIn: '30d',
   });
 };
 
 export const registerUser = async (req, res) => {
   const { name, email, password, role, agencyName } = req.body;
-  if (!email || !password) {
-    return res.status(400).json({ message: 'Email and password are required' });
+  if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ message: 'Valid email and password are required' });
   }
 
   const cleanEmail = email.trim().toLowerCase();
+  if (!EMAIL_REGEX.test(cleanEmail)) {
+    return res.status(400).json({ message: 'Please provide a valid email address' });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ message: 'Password must be at least 6 characters long' });
+  }
+
+  // Prevent client-side privilege escalation: only allow buyer or seller on signup
+  const safeRole = role === 'seller' ? 'seller' : 'buyer';
 
   try {
     const salt = await bcrypt.genSalt(10);
@@ -25,12 +39,15 @@ export const registerUser = async (req, res) => {
     if (process.env.USE_MOCK_DB === 'true' || !process.env.MONGODB_URI) {
       const existing = mockDb.findOne('users', u => u.email && u.email.toLowerCase() === cleanEmail);
       if (existing) {
-        // If user already exists (e.g. from verifyOtp or re-registration), update their password and credentials
+        if (!existing.registrationPending) {
+          return res.status(400).json({ message: 'An account with this email already exists. Please log in.' });
+        }
         existing.name = name ? name.trim() : (existing.name || cleanEmail.split('@')[0]);
         existing.password = hashedPassword;
-        existing.role = role || existing.role || 'buyer';
+        existing.role = safeRole;
         existing.agencyName = agencyName || existing.agencyName || '';
         existing.isVerified = true;
+        existing.registrationPending = false;
         const token = generateToken(existing._id);
         return res.status(200).json({ token, user: { _id: existing._id, name: existing.name, email: existing.email, role: existing.role } });
       }
@@ -39,8 +56,9 @@ export const registerUser = async (req, res) => {
         name: name ? name.trim() : cleanEmail.split('@')[0],
         email: cleanEmail,
         password: hashedPassword,
-        role: role || 'buyer',
+        role: safeRole,
         isVerified: true,
+        registrationPending: false,
         agencyName: agencyName || ''
       });
       
@@ -50,21 +68,14 @@ export const registerUser = async (req, res) => {
 
     let user = await User.findOne({ email: cleanEmail });
     if (user) {
-      user.name = name ? name.trim() : (user.name || cleanEmail.split('@')[0]);
-      user.password = password; // pre-save hook will hash it
-      user.role = role || user.role;
-      user.agencyName = agencyName || user.agencyName;
-      user.isVerified = true;
-      await user.save();
-      const token = generateToken(user._id);
-      return res.status(200).json({ token, user: { _id: user._id, name: user.name, email: user.email, role: user.role } });
+      return res.status(400).json({ message: 'An account with this email already exists. Please log in.' });
     }
 
     user = await User.create({
       name: name ? name.trim() : cleanEmail.split('@')[0],
       email: cleanEmail,
       password,
-      role: role || 'buyer',
+      role: safeRole,
       agencyName: agencyName || '',
       isVerified: true
     });
@@ -348,14 +359,14 @@ export const sendOtp = async (req, res) => {
 
   try {
     const result = await dispatchRegistrationOtp(email, name);
+    const isDev = process.env.NODE_ENV === 'development';
     return res.json({
       success: true,
-      message: result.smtpDelivered 
+      message: result.smtpDelivered
         ? `Verification OTP sent to ${email}. Please check your inbox.`
         : `Verification code generated for ${email}.`,
       smtpDelivered: result.smtpDelivered,
-      previewOtp: result.otp,
-      otp: result.otp
+      ...(isDev ? { previewOtp: result.otp } : {})
     });
   } catch (error) {
     return res.status(500).json({ message: 'Failed to dispatch OTP: ' + error.message });
@@ -376,29 +387,29 @@ export const verifyOtp = async (req, res) => {
   try {
     let authUser = null;
     const cleanEmail = email.trim().toLowerCase();
-    const defaultPasswordHash = await bcrypt.hash('123456', 10);
+    const tempRandomPassword = crypto.randomBytes(24).toString('hex');
+    const defaultPasswordHash = await bcrypt.hash(tempRandomPassword, 10);
 
     if (process.env.USE_MOCK_DB === 'true' || !process.env.MONGODB_URI) {
       authUser = mockDb.findOne('users', u => u.email && u.email.toLowerCase() === cleanEmail);
       if (!authUser) {
-        const role = cleanEmail.includes('admin') ? 'admin' : cleanEmail.includes('seller') ? 'seller' : 'buyer';
         authUser = mockDb.insert('users', {
           name: cleanEmail.split('@')[0].toUpperCase(),
           email: cleanEmail,
           password: defaultPasswordHash,
-          role,
-          isVerified: true
+          role: 'buyer',
+          isVerified: true,
+          registrationPending: true
         });
       }
     } else {
       authUser = await User.findOne({ email: cleanEmail });
       if (!authUser) {
-        const role = cleanEmail.includes('admin') ? 'admin' : cleanEmail.includes('seller') ? 'seller' : 'buyer';
         authUser = await User.create({
           name: cleanEmail.split('@')[0],
           email: cleanEmail,
-          role,
-          password: defaultPasswordHash,
+          role: 'buyer',
+          password: tempRandomPassword,
           isVerified: true
         });
       }
