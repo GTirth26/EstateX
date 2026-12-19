@@ -16,7 +16,7 @@
     "postcss": "^8.5.16",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "react-hook-form": "^7.81.0",
+    "react-hook-form": "^7.93.0",
     "react-icons": "^5.7.0",
     "react-router-dom": "^7.18.1",
     "swiper": "^14.0.1",
